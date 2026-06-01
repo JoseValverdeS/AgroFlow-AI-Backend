@@ -1,0 +1,54 @@
+# =============================================================================
+# Fly.io config — agroflow-mqtt (broker Mosquitto)
+#
+# Lanzamiento (la primera vez):
+#   1. Generar pwfile con la password del usuario `backend`
+#   2. fly deploy -c deploy/fly/mqtt/fly.toml
+#   3. (Para TLS) fly certs create agroflow-mqtt.fly.dev -a agroflow-mqtt
+#
+# TLS:
+#   Fly termina TLS en el edge (puerto 8883). Mosquitto sigue recibiendo
+#   trafico plano internamente, asi que mosquitto.conf NO requiere cambios.
+#   El cert se auto-renueva por el flujo de autocert de Fly.
+#
+# IMPORTANTE:
+#   - El volumen `agroflow_mqtt_data` debe crearse antes con:
+#       fly volumes create agroflow_mqtt_data --size 1 --region dfw -a agroflow-mqtt
+# =============================================================================
+
+app            = "agroflow-mqtt"
+primary_region = "dfw"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[mounts]
+  source      = "agroflow_mqtt_data"
+  destination = "/mosquitto/data"
+
+# -----------------------------------------------------------------------------
+# Listener publico: MQTT plano (1883) + MQTT-over-TLS (8883)
+# Fly hace terminacion TLS en el edge para 8883; el container ve TCP plano.
+# -----------------------------------------------------------------------------
+[[services]]
+  internal_port = 1883
+  protocol      = "tcp"
+
+  # MQTT sin TLS (mantener mientras hay devices legacy; deprecar en v1).
+  [[services.ports]]
+    port = 1883
+
+  # MQTT over TLS — Fly termina TLS en el edge, internamente sigue siendo
+  # TCP plano hacia el puerto 1883 del container.
+  [[services.ports]]
+    port     = 8883
+    handlers = ["tls"]
+
+  [[services.tcp_checks]]
+    interval     = "15s"
+    timeout      = "2s"
+    grace_period = "30s"
+
+[[vm]]
+  size   = "shared-cpu-1x"
+  memory = "256mb"

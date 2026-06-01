@@ -1,0 +1,83 @@
+# =============================================================================
+# CI/CD - Backend AgroFlow (agroflow-api)
+#
+# Trigger: push a `main` que toque codigo del backend, Dockerfile, alembic, o
+# la config Fly del API. Otros cambios (DB/MQTT) tienen workflows separados.
+#
+# Secrets necesarios en GitHub (Settings -> Secrets and variables -> Actions):
+#   - FLY_API_TOKEN  -> generado con: fly tokens create deploy -a agroflow-api
+# =============================================================================
+
+name: Deploy backend (api) to Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "Dockerfile"
+      - "pyproject.toml"
+      - "alembic/**"
+      - "alembic.ini"
+      - "scripts/**"
+      - "deploy/fly/api/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-backend-api
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Tests + lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check src tests
+
+      - name: Run tests
+        env:
+          APP_ENV: test
+        run: pytest tests/ -v --maxfail=3
+
+  deploy:
+    name: Deploy api to Fly
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Solo deploya si los tests pasaron. needs: test ya hace gate; explicito
+    # aqui para evitar deploys en draft / fork PRs.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy backend
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only --config deploy/fly/api/fly.toml
+
+      - name: Smoke test
+        run: |
+          sleep 10
+          curl -fsSL https://agroflow-api.fly.dev/health | tee /tmp/health.json
+          grep -q '"db": *true' /tmp/health.json || {
+            echo "Health check fallo: db != true"
+            exit 1
+          }

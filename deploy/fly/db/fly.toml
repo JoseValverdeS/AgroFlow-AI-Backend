@@ -1,0 +1,46 @@
+# =============================================================================
+# Fly.io config — agroflow-db (TimescaleDB sobre PostgreSQL 16)
+#
+# Lanzamiento (la primera vez):
+#   fly secrets set POSTGRES_PASSWORD="<pass>" -a agroflow-db
+#   fly deploy -c deploy/fly/db/fly.toml
+#
+# IMPORTANTE:
+#   - Sin [[services.ports]] público → la DB SOLO es accesible desde la red
+#     privada de Fly (agroflow-db.internal). Nadie de internet puede conectarse.
+#   - El volumen `agroflow_db_data` debe crearse antes del primer deploy con:
+#       fly volumes create agroflow_db_data --size 1 --region dfw -a agroflow-db
+# =============================================================================
+
+app            = "agroflow-db"
+primary_region = "dfw"
+
+# Imagen oficial de Timescale sobre PG16.
+[build]
+  image = "timescale/timescaledb:latest-pg16"
+
+[env]
+  POSTGRES_DB   = "agroflow"
+  POSTGRES_USER = "agroflow"
+  # POSTGRES_PASSWORD viene de `fly secrets set POSTGRES_PASSWORD=...`
+  PGDATA        = "/var/lib/postgresql/data/pgdata"
+
+# Volumen persistente montado donde Postgres guarda PGDATA.
+[mounts]
+  source      = "agroflow_db_data"
+  destination = "/var/lib/postgresql/data"
+
+# Servicio interno: TCP 5432, sin puerto público.
+[[services]]
+  internal_port = 5432
+  protocol      = "tcp"
+  # ¡No agregar [[services.ports]] aquí! Eso expondría la DB a internet.
+
+  [[services.tcp_checks]]
+    interval     = "15s"
+    timeout      = "2s"
+    grace_period = "30s"
+
+[[vm]]
+  size   = "shared-cpu-1x"
+  memory = "256mb"

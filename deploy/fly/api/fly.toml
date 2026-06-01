@@ -1,0 +1,62 @@
+# =============================================================================
+# Fly.io config — agroflow-api (backend FastAPI)
+#
+# Lanzamiento desde la raíz del repo:
+#   fly deploy -c deploy/fly/api/fly.toml
+#
+# La región primaria está en `dfw` (Dallas) por proximidad a México/Centroamérica.
+# `gdl` y `mia` no están disponibles en el catálogo de regiones de Fly al momento.
+# =============================================================================
+
+app            = "agroflow-api"
+primary_region = "dfw"
+
+# Build desde Dockerfile en la raíz del repo. El path es relativo a `fly.toml`,
+# por eso ../../.. para volver a la raíz.
+[build]
+  dockerfile = "../../../Dockerfile"
+
+# Antes de levantar la nueva versión, correr migraciones de Alembic.
+# Si falla, el deploy aborta y queda la versión anterior corriendo.
+[deploy]
+  release_command = "alembic upgrade head"
+  strategy        = "rolling"
+
+# Variables públicas (no sensibles). Los secrets se setean con `fly secrets set`.
+[env]
+  APP_ENV                     = "prod"
+  APP_LOG_LEVEL               = "INFO"
+  JWT_ACCESS_TTL_MINUTES      = "15"
+  JWT_REFRESH_TTL_DAYS        = "30"
+  JWT_ALGORITHM               = "HS256"
+  TSDB_COMPRESSION_AFTER_DAYS = "7"
+  TSDB_RETENTION_DAYS         = "90"
+  TSDB_CHUNK_INTERVAL         = "1 day"
+  MQTT_PORT                   = "1883"
+  MQTT_USERNAME               = "backend"
+  PROMETHEUS_ENABLED          = "true"
+
+# HTTP público con HTTPS forzado.
+[http_service]
+  internal_port      = 8000
+  force_https        = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type       = "requests"
+    soft_limit = 100
+    hard_limit = 200
+
+# Healthcheck contra /health. Si falla 3 veces seguidas Fly reinicia la VM.
+[[http_service.checks]]
+  interval     = "15s"
+  timeout      = "5s"
+  grace_period = "30s"
+  method       = "GET"
+  path         = "/health"
+
+[[vm]]
+  size   = "shared-cpu-1x"
+  memory = "256mb"

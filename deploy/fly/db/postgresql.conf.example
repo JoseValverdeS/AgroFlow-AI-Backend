@@ -1,0 +1,48 @@
+# =============================================================================
+# Tuning de PostgreSQL/TimescaleDB para VM de 256 MB en Fly.io
+#
+# Este archivo es REFERENCIA. La imagen `timescale/timescaledb:latest-pg16` usa
+# la config por default que ya está pensada para VMs chicas. Si después de
+# unos días en producción vemos OOM o latencia alta, montamos este archivo
+# como volumen y lo apuntamos con `-c config_file=...`.
+#
+# Cómo aplicar:
+#   1. Crear un nuevo volumen pequeño:
+#        fly volumes create agroflow_db_conf --size 1 --region dfw -a agroflow-db
+#   2. Copiar este archivo dentro del volumen vía `fly ssh console`.
+#   3. Ajustar `fly.toml` para montarlo en /etc/postgresql/ y agregar
+#      el CMD `postgres -c config_file=/etc/postgresql/postgresql.conf`.
+#
+# Referencia oficial:
+#   https://docs.timescale.com/timescaledb/latest/how-to-guides/configuration/
+# =============================================================================
+
+# ---- Conexiones ----
+listen_addresses = '*'
+max_connections = 50      # 100 default; bajamos para no saturar la RAM
+
+# ---- Memoria (target: 256 MB total) ----
+shared_buffers = 64MB     # 25% del total
+effective_cache_size = 128MB
+work_mem = 4MB            # por operación de orden/hash
+maintenance_work_mem = 32MB
+
+# ---- WAL ----
+wal_buffers = 4MB
+min_wal_size = 80MB
+max_wal_size = 1GB
+checkpoint_completion_target = 0.9
+
+# ---- Planner ----
+random_page_cost = 1.1    # SSD en Fly
+effective_io_concurrency = 200
+
+# ---- TimescaleDB ----
+shared_preload_libraries = 'timescaledb'
+timescaledb.max_background_workers = 4
+
+# ---- Logs ----
+log_destination = 'stderr'
+log_statement = 'ddl'
+log_min_duration_statement = 500   # log queries > 500ms
+log_line_prefix = '%t [%p]: db=%d,user=%u '

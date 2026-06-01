@@ -1,0 +1,24 @@
+# =============================================================================
+# Mosquitto - ACL base
+#
+# Las ACLs por dispositivo se generarán dinámicamente desde el backend cuando
+# `POST /v1/devices/register` cree el device, recargando Mosquitto con SIGHUP.
+# Aquí sólo definimos el usuario `backend`, que tiene acceso completo al árbol
+# `agroflow/#` y es el que persiste telemetría y publica comandos.
+# =============================================================================
+
+# Backend service account (subscriber + publisher)
+user backend
+topic readwrite agroflow/#
+
+# --- Plantillas de ejemplo (se inyectarán por device, ver §10.4) -------------
+#
+# user dev_<deviceId>
+# topic write     agroflow/<orgId>/+/+/+/reading
+# topic write     agroflow/<orgId>/<deviceId>/heartbeat
+# topic write     agroflow/<orgId>/<deviceId>/log
+# topic readwrite agroflow/<orgId>/+/+/+/state
+# topic read      agroflow/<orgId>/+/+/+/command
+#
+# user app_<userId>
+# topic read      agroflow/<orgId>/#

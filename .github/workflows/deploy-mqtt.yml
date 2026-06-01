@@ -1,0 +1,74 @@
+# =============================================================================
+# CI/CD - Mosquitto broker (agroflow-mqtt)
+#
+# Trigger: push a `main` que cambie SOLO la config del broker.
+#
+# IMPORTANTE: el archivo `pwfile` con las credenciales del usuario `backend`
+# esta en .gitignore (no se commitea). En CI/CD lo recreamos a partir del
+# secret `MQTT_PWFILE_CONTENT` ANTES de hacer fly deploy.
+#
+# Secrets necesarios:
+#   - FLY_API_TOKEN          -> token de deploy de Fly
+#   - MQTT_PWFILE_CONTENT    -> contenido EXACTO del archivo pwfile local
+#                                (la linea que empieza con "backend:$7$1000$...")
+# =============================================================================
+
+name: Deploy MQTT (mosquitto) to Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/fly/mqtt/**"
+      - ".github/workflows/deploy-mqtt.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-backend-mqtt
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy mosquitto to Fly
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inyectar pwfile desde secret
+        env:
+          PWFILE_CONTENT: ${{ secrets.MQTT_PWFILE_CONTENT }}
+        run: |
+          if [ -z "$PWFILE_CONTENT" ]; then
+            echo "ERROR: MQTT_PWFILE_CONTENT no esta configurado en GitHub Secrets."
+            echo "Ver deploy/fly/README.md para instrucciones."
+            exit 1
+          fi
+          # Escribir sin BOM, single line (mosquitto_passwd no acepta multi-line)
+          printf '%s\n' "$PWFILE_CONTENT" > deploy/fly/mqtt/pwfile
+          chmod 600 deploy/fly/mqtt/pwfile
+          # Verificacion basica: debe empezar con "backend:" y contener "$7$"
+          head -c 16 deploy/fly/mqtt/pwfile | grep -q "^backend:" && \
+            grep -q '\$7\$' deploy/fly/mqtt/pwfile || {
+              echo "ERROR: el pwfile inyectado no tiene el formato esperado."
+              exit 1
+            }
+          echo "pwfile escrito ($(wc -c < deploy/fly/mqtt/pwfile) bytes)."
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy Mosquitto
+        # Importante: cd a deploy/fly/mqtt/ para que Fly tome ese directorio
+        # como build context (el Dockerfile usa paths relativos: COPY pwfile ...)
+        working-directory: deploy/fly/mqtt
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only
+
+      - name: Verificar que el broker arranco (best-effort)
+        continue-on-error: true
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          sleep 20
+          flyctl status -a agroflow-mqtt || echo "(no se pudo leer status)"

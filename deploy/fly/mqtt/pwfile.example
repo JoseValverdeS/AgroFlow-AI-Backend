@@ -1,0 +1,18 @@
+# Plantilla del pwfile de Mosquitto.
+#
+# El archivo real `pwfile` (sin .example) NO se commitea — está en .gitignore.
+#
+# Para generarlo desde PowerShell (requiere Docker Desktop corriendo):
+#
+#   $mqttPass = "<password fuerte de 32+ chars>"
+#   docker run --rm eclipse-mosquitto:2 mosquitto_passwd -b -c /tmp/pw backend $mqttPass `
+#     | Out-File -FilePath deploy/fly/mqtt/pwfile -Encoding ascii
+#
+# El contenido final se ve así (hash diferente cada vez):
+#
+#   backend:$7$101$BASE64HASH...$BASE64HASH...
+#
+# Notas:
+#   - El usuario `backend` es el único cliente que conecta al broker hoy.
+#   - Cuando integremos Mosquitto dynsec, este archivo será solo bootstrap;
+#     los demás usuarios (devices) se gestionan por el control plane MQTT.

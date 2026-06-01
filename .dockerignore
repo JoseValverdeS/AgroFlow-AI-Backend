@@ -1,0 +1,41 @@
+.git
+.gitignore
+.dockerignore
+
+# Virtual envs / caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.idea/
+.vscode/
+
+# Local env / secrets (NUNCA copiar al contenedor)
+.env
+.env.local
+.env.*.local
+
+# Tests / docs / planning
+tests/
+docs/
+*.md
+!README.md
+
+# CI / deploy artifacts (no van adentro del backend image)
+.github/
+deploy/
+.coverage
+htmlcov/
+
+# Mosquitto runtime artefacts (incluye credenciales generadas)
+infra/mosquitto/passwords
+infra/mosquitto/data/
+infra/mosquitto/log/
+
+# Docker compose para dev local (no aplica en Fly)
+docker-compose.yml

@@ -1,0 +1,8 @@
+# .dockerignore específico del contexto de build de Mosquitto.
+# Sin esto, Fly fall-back al .dockerignore de la raíz, que excluye `deploy/`
+# y deja al build sin acceso a `pwfile` ni `mosquitto.conf`.
+
+# Solo excluir lo que claramente no va al broker:
+fly.toml
+pwfile.example
+*.md

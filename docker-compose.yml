@@ -1,0 +1,72 @@
+# =============================================================================
+# AgroFlow AI - Backend
+#
+# Compose único para local y VPS (mismo archivo, distintos secretos en .env).
+# Servicios: TimescaleDB + Mosquitto + (opcional) pgAdmin bajo profile dev.
+# La API se añade en una entrega posterior; por ahora el foco es la base de datos.
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL 16 + TimescaleDB
+  # ---------------------------------------------------------------------------
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: agroflow_timescale
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agroflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme-strong}
+      POSTGRES_DB: ${POSTGRES_DB:-agroflow}
+      # tuning suave para entornos pequeños; el VPS puede sobreescribir.
+      TS_TUNE_MEMORY: 1GB
+      TS_TUNE_NUM_CPUS: "2"
+    ports:
+      - "5432:5432"
+    volumes:
+      - tsdb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agroflow} -d ${POSTGRES_DB:-agroflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Mosquitto (MQTT 1883 + WebSockets 9001)
+  # ---------------------------------------------------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: agroflow_mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./infra/mosquitto/acl:/mosquitto/config/acl
+      - ./infra/mosquitto/passwords:/mosquitto/config/passwords
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # pgAdmin (sólo dev; no exponer en VPS)
+  # ---------------------------------------------------------------------------
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: agroflow_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "5050:80"
+    depends_on:
+      - timescaledb
+    profiles: ["dev"]
+    restart: unless-stopped
+
+volumes:
+  tsdb_data:
+  mosquitto_data:
+  mosquitto_log:

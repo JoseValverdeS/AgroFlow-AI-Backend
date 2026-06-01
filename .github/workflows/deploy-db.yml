@@ -1,0 +1,56 @@
+# =============================================================================
+# CI/CD - DB (agroflow-db / TimescaleDB)
+#
+# Trigger: push a `main` que cambie SOLO la config Fly de la DB.
+# La DB es stateful, asi que el filtro de paths es estricto: solo se
+# redesplega si tocamos `deploy/fly/db/**` o este workflow.
+#
+# IMPORTANTE: nunca cambies la imagen base ni el `mounts.source` del fly.toml
+# sin entender el impacto en el volumen persistente. Un mal deploy puede
+# dejar la DB apuntando a un volumen vacio.
+#
+# Secrets necesarios:
+#   - FLY_API_TOKEN  -> mismo token que usa el deploy del api
+# =============================================================================
+
+name: Deploy DB (timescaledb) to Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/fly/db/**"
+      - ".github/workflows/deploy-db.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-backend-db
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy timescaledb to Fly
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Mostrar diff del fly.toml (auditoria)
+        run: |
+          echo "Archivos cambiados en este push:"
+          git log -1 --name-only --pretty=format:""
+
+      - name: Deploy DB
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only --config deploy/fly/db/fly.toml
+
+      - name: Verificar que la DB acepta conexiones (best-effort)
+        continue-on-error: true
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          sleep 30
+          flyctl status -a agroflow-db || echo "(no se pudo leer status)"

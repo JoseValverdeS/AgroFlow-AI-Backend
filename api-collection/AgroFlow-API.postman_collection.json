@@ -1,0 +1,657 @@
+{
+	"info": {
+		"name": "AgroFlow API",
+		"description": "Colección completa de la API de AgroFlow AI.\n\nInstrucciones:\n1. Importar esta colección en Postman.\n2. Importar los environments (Local y Fly.io).\n3. Seleccionar el environment \"Local\".\n4. Ejecutar \"Login\" primero — el token se guarda automáticamente.\n5. El resto de requests heredan el token de la colección.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{access_token}}",
+				"type": "string"
+			}
+		]
+	},
+	"item": [
+		{
+			"name": "Auth",
+			"description": "Autenticación y perfil de usuario.",
+			"item": [
+				{
+					"name": "Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    var data = pm.response.json();",
+									"    pm.environment.set('access_token', data.access_token);",
+									"    pm.environment.set('refresh_token', data.refresh_token);",
+									"    console.log('Token guardado correctamente');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "auth", "login"]
+						},
+						"description": "Autentica con email y password. Devuelve access_token (15 min) y refresh_token (30 días). El script de Tests guarda ambos tokens automáticamente en el environment."
+					}
+				},
+				{
+					"name": "Refresh Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    var data = pm.response.json();",
+									"    pm.environment.set('access_token', data.access_token);",
+									"    pm.environment.set('refresh_token', data.refresh_token);",
+									"    console.log('Tokens renovados');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/auth/refresh",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "auth", "refresh"]
+						},
+						"description": "Rota el refresh token y devuelve un par nuevo de tokens. Usar cuando el access_token expire (cada 15 min)."
+					}
+				},
+				{
+					"name": "Me",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/me",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "me"]
+						},
+						"description": "Devuelve el perfil del usuario autenticado (id, email, role, org)."
+					}
+				},
+				{
+					"name": "Logout",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/auth/logout",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "auth", "logout"]
+						},
+						"description": "Revoca la sesión actual."
+					}
+				}
+			]
+		},
+		{
+			"name": "Farms & Zones",
+			"description": "CRUD de fincas y parcelas.",
+			"item": [
+				{
+					"name": "List Farms",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/farms",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "farms"]
+						},
+						"description": "Lista todas las fincas de la organización del usuario autenticado."
+					}
+				},
+				{
+					"name": "Create Farm",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var data = pm.response.json();",
+									"    pm.environment.set('farm_id', data.id);",
+									"    console.log('farm_id guardado: ' + data.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Finca de Prueba\",\n  \"location_description\": \"San José, Costa Rica\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/farms",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "farms"]
+						},
+						"description": "Crea una finca nueva. El script guarda el farm_id automáticamente."
+					}
+				},
+				{
+					"name": "List Zones",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/farms/{{farm_id}}/zones",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "farms", "{{farm_id}}", "zones"]
+						},
+						"description": "Lista las parcelas de una finca."
+					}
+				},
+				{
+					"name": "Create Zone",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var data = pm.response.json();",
+									"    pm.environment.set('zone_id', data.id);",
+									"    console.log('zone_id guardado: ' + data.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Parcela Norte\",\n  \"crop_type\": \"tomate\",\n  \"area_m2\": 500\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/farms/{{farm_id}}/zones",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "farms", "{{farm_id}}", "zones"]
+						},
+						"description": "Crea una parcela dentro de una finca. El script guarda el zone_id."
+					}
+				},
+				{
+					"name": "Zone Dashboard",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/zones/{{zone_id}}/dashboard",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "zones", "{{zone_id}}", "dashboard"]
+						},
+						"description": "Agregado de pantalla principal: últimas lecturas por sensor, estado de actuadores, alertas abiertas, ejecuciones de regla recientes."
+					}
+				}
+			]
+		},
+		{
+			"name": "Provisioning",
+			"description": "Provisioning de dispositivos: batches de códigos y claim.",
+			"item": [
+				{
+					"name": "Create Batch",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var data = pm.response.json();",
+									"    pm.environment.set('batch_id', data.batch_id);",
+									"    if (data.items && data.items.length > 0) {",
+									"        pm.environment.set('claim_code', data.items[0].claim_code);",
+									"        console.log('Primer claim_code: ' + data.items[0].claim_code);",
+									"    }",
+									"    console.log('batch_id guardado: ' + data.batch_id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"template_id\": \"{{template_id}}\",\n  \"count\": 3,\n  \"notes\": \"Lote de prueba\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/provisioning/batches",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "provisioning", "batches"]
+						},
+						"description": "Genera N códigos de claim (AGR-XXXX-XXXX) para un template de hardware. Solo admin/owner. El script guarda el primer claim_code."
+					}
+				},
+				{
+					"name": "List Batch",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/provisioning/batches/{{batch_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "provisioning", "batches", "{{batch_id}}"]
+						},
+						"description": "Lista todos los códigos de un batch con su estado (available, claimed, voided)."
+					}
+				},
+				{
+					"name": "Claim Device",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var data = pm.response.json();",
+									"    pm.environment.set('device_id', data.device.id);",
+									"    pm.environment.set('mqtt_username', data.mqtt_username);",
+									"    console.log('Device claimed! ID: ' + data.device.id);",
+									"    console.log('MQTT user: ' + data.mqtt_username);",
+									"    console.log('MQTT pass: ' + data.mqtt_password);",
+									"    console.log('Sensores creados: ' + data.sensors.length);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"claim_code\": \"{{claim_code}}\",\n  \"zone_id\": \"{{zone_id}}\",\n  \"name\": \"Pi 5 de prueba\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/devices/claim",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "devices", "claim"]
+						},
+						"description": "Reclama un dispositivo pre-provisioned con su código del QR. Crea Device + Sensors del template. Devuelve credenciales MQTT UNA SOLA VEZ. El script las imprime en la consola de Postman."
+					}
+				}
+			]
+		},
+		{
+			"name": "Devices & Telemetry",
+			"description": "Dispositivos, sensores y telemetría.",
+			"item": [
+				{
+					"name": "List Devices",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/devices",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "devices"]
+						},
+						"description": "Lista todos los dispositivos de la organización."
+					}
+				},
+				{
+					"name": "Get Device",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/devices/{{device_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "devices", "{{device_id}}"]
+						},
+						"description": "Detalle de un dispositivo específico."
+					}
+				},
+				{
+					"name": "List Sensors",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/sensors?zone_id={{zone_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "sensors"],
+							"query": [
+								{
+									"key": "zone_id",
+									"value": "{{zone_id}}"
+								}
+							]
+						},
+						"description": "Lista sensores filtrados por zona."
+					}
+				},
+				{
+					"name": "Telemetry Latest",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/telemetry/latest?zone_id={{zone_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "telemetry", "latest"],
+							"query": [
+								{
+									"key": "zone_id",
+									"value": "{{zone_id}}"
+								}
+							]
+						},
+						"description": "Última lectura por cada sensor de una zona."
+					}
+				},
+				{
+					"name": "Telemetry History",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/telemetry/history?zone_id={{zone_id}}&from=2026-01-01T00:00:00Z&to=2026-12-31T23:59:59Z&bucket=1h",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "telemetry", "history"],
+							"query": [
+								{
+									"key": "zone_id",
+									"value": "{{zone_id}}"
+								},
+								{
+									"key": "from",
+									"value": "2026-01-01T00:00:00Z"
+								},
+								{
+									"key": "to",
+									"value": "2026-12-31T23:59:59Z"
+								},
+								{
+									"key": "bucket",
+									"value": "1h"
+								}
+							]
+						},
+						"description": "Histórico de telemetría con agregados temporales. Buckets: raw, 1m, 5m, 1h, 1d."
+					}
+				}
+			]
+		},
+		{
+			"name": "Alerts",
+			"description": "Alertas y reglas.",
+			"item": [
+				{
+					"name": "List Alerts",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/alerts?status=active",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "alerts"],
+							"query": [
+								{
+									"key": "status",
+									"value": "active"
+								}
+							]
+						},
+						"description": "Lista alertas. Filtros: status (active, acknowledged, resolved, snoozed), severity (info, warning, critical), category."
+					}
+				},
+				{
+					"name": "Ack Alert",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/alerts/{{alert_id}}/ack",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "alerts", "{{alert_id}}", "ack"]
+						},
+						"description": "Marca una alerta como reconocida."
+					}
+				},
+				{
+					"name": "List Alert Rules",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/alert-rules",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "alert-rules"]
+						},
+						"description": "Lista todas las reglas de alerta de la organización."
+					}
+				}
+			]
+		},
+		{
+			"name": "Commands",
+			"description": "Comandos de riego y actuadores.",
+			"item": [
+				{
+					"name": "Run Irrigation",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201 || pm.response.code === 202) {",
+									"    var data = pm.response.json();",
+									"    pm.environment.set('command_id', data.command_id || data.id);",
+									"    console.log('Comando creado: ' + (data.command_id || data.id));",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"zone_id\": \"{{zone_id}}\",\n  \"actuator_id\": \"{{actuator_id}}\",\n  \"action\": \"pulse\",\n  \"duration_s\": 120\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/v1/commands/irrigation/run",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "commands", "irrigation", "run"]
+						},
+						"description": "Ejecuta un comando de riego manual. Actions: on, off, pulse. Si pulse, duration_s requerido (1-3600)."
+					}
+				},
+				{
+					"name": "List Commands",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/commands?zone_id={{zone_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "commands"],
+							"query": [
+								{
+									"key": "zone_id",
+									"value": "{{zone_id}}"
+								}
+							]
+						},
+						"description": "Lista comandos con filtros. Estados: queued, dispatched, ack, failed, expired."
+					}
+				}
+			]
+		},
+		{
+			"name": "Health & Meta",
+			"description": "Endpoints de salud y metadatos.",
+			"item": [
+				{
+					"name": "Health",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/health",
+							"host": ["{{base_url}}"],
+							"path": ["health"]
+						},
+						"description": "Liveness check. No requiere autenticación."
+					}
+				},
+				{
+					"name": "Device Templates",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/device-templates?include_presets=true",
+							"host": ["{{base_url}}"],
+							"path": ["v1", "device-templates"],
+							"query": [
+								{
+									"key": "include_presets",
+									"value": "true"
+								}
+							]
+						},
+						"description": "Lista plantillas de hardware disponibles (presets + custom de la org)."
+					}
+				}
+			]
+		}
+	]
+}
